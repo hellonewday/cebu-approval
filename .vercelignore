@@ -1,0 +1,9 @@
+.git
+.next
+node_modules
+coverage
+.env
+.env*.local
+*.log
+src/**/*.test.ts
+src/**/*.test.tsx
