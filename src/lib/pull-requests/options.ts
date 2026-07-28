@@ -16,5 +16,8 @@ export const SERVICE_NAMES = [
   "lift-be-availability",
 ] as const;
 
+export const RELEASE_WORKSTREAMS = ["Initial Booking", "Ancillary"] as const;
+
 export type AuthorName = (typeof AUTHOR_NAMES)[number];
 export type ServiceName = (typeof SERVICE_NAMES)[number];
+export type ReleaseWorkstream = (typeof RELEASE_WORKSTREAMS)[number];

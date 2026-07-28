@@ -1,12 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { buildReleaseMessage } from "@/lib/google-chat/messages";
+import {
+  buildApprovalMessage,
+  buildReleaseMessage,
+} from "@/lib/google-chat/messages";
 import type { PullRequest } from "@/types/pull-request";
 
 function request(overrides: Partial<PullRequest>): PullRequest {
   return {
     id: "00000000-0000-0000-0000-000000000001",
-    author_name: "Ada Lovelace",
+    author_name: "Đông Mai Thanh Trí (dongmtt)",
     service_names: ["lift-be-initial-booking"],
     pull_request_urls: ["https://github.com/acme/app/pull/42"],
     description: "Release approval for API changes.",
@@ -15,6 +18,9 @@ function request(overrides: Partial<PullRequest>): PullRequest {
     status: "Approved",
     created_at: "2026-07-28T10:00:00.000Z",
     updated_at: "2026-07-28T10:00:00.000Z",
+    approved_at: "2026-07-28T10:00:00.000Z",
+    released_at: null,
+    release_workstreams: [],
     ...overrides,
   };
 }
@@ -29,6 +35,7 @@ describe("buildReleaseMessage", () => {
         request({}),
         request({
           id: "00000000-0000-0000-0000-000000000002",
+          author_name: "Nguyễn Hoàng Minh (minhnh1)",
           service_names: ["lift-be-initial-booking"],
           pull_request_urls: [
             "https://github.com/acme/app/pull/42",
@@ -38,16 +45,33 @@ describe("buildReleaseMessage", () => {
         }),
       ],
       ["https://console.cloud.google.com/cloud-build/builds/1"],
+      ["Initial Booking", "Ancillary"],
     ).text;
 
-    expect(message).toContain("*[QA Approval Request] QA Deployment*");
+    expect(message).toContain(
+      "*[QA Approval Request] QA Deployment Initial Booking & Ancillary*",
+    );
     expect(message).toContain("*Service*: lift-be-initial-booking");
     expect(message).toContain("*Proposed time*: 10:15 AM");
     expect(message.match(/- 123/g)).toHaveLength(1);
-    expect(message.match(/- https:\/\/github.com\/acme\/app\/pull\/42/g)).toHaveLength(1);
-    expect(message).toContain("- https://github.com/acme/app/pull/43");
+    expect(
+      message.match(/- \[dongmtt\] https:\/\/github.com\/acme\/app\/pull\/42/g),
+    ).toHaveLength(1);
+    expect(message).toContain(
+      "- [minhnh1] https://github.com/acme/app/pull/43",
+    );
     expect(message).toContain("- https://console.cloud.google.com/cloud-build/builds/1");
 
     vi.useRealTimers();
+  });
+});
+
+describe("buildApprovalMessage", () => {
+  it("prefixes pull request URLs with the author handle", () => {
+    const message = buildApprovalMessage(request({ status: "Reviewing" })).text;
+
+    expect(message).toContain(
+      "- [dongmtt] https://github.com/acme/app/pull/42",
+    );
   });
 });

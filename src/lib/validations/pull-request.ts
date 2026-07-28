@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-import { AUTHOR_NAMES, SERVICE_NAMES } from "@/lib/pull-requests/options";
+import {
+  AUTHOR_NAMES,
+  RELEASE_WORKSTREAMS,
+  SERVICE_NAMES,
+} from "@/lib/pull-requests/options";
 
 const requiredString = (fieldName: string) =>
   z.string().trim().min(1, `${fieldName} is required.`);
@@ -144,6 +148,19 @@ export const pipelineUrlsSchema = z
     );
   });
 
+export const releaseWorkstreamsSchema = z
+  .array(z.string())
+  .transform((values) => uniqueStrings(normalizeList(values)))
+  .pipe(
+    z
+      .array(
+        z.enum(RELEASE_WORKSTREAMS, {
+          message: "Choose workstreams from the supported list.",
+        }),
+      )
+      .min(1, "At least one workstream is required."),
+  );
+
 export const createPullRequestSchema = z
   .object({
     authorName: authorNameSchema,
@@ -262,12 +279,31 @@ export const pullRequestFormSchema = z
 export const releasePullRequestsSchema = z
   .object({
     pipelineUrls: pipelineUrlsSchema,
+    workstreams: releaseWorkstreamsSchema,
   })
   .strict();
 
 export const releasePullRequestsFormSchema = z
   .object({
     pipelineUrls: z.array(dynamicFieldSchema).min(1),
+    workstreams: z
+      .array(z.string())
+      .min(1, "At least one workstream is required.")
+      .superRefine((values, ctx) => {
+        values.forEach((value, index) => {
+          if (
+            !RELEASE_WORKSTREAMS.includes(
+              value as (typeof RELEASE_WORKSTREAMS)[number],
+            )
+          ) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: "Choose workstreams from the supported list.",
+              path: [index],
+            });
+          }
+        });
+      }),
   })
   .superRefine((values, ctx) => {
     const filledUrls = values.pipelineUrls
@@ -320,5 +356,6 @@ export function toReleasePullRequestsPayload(
 ): ReleasePullRequestsInput {
   return releasePullRequestsSchema.parse({
     pipelineUrls: values.pipelineUrls.map((field) => field.value),
+    workstreams: values.workstreams,
   });
 }

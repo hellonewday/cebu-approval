@@ -5,7 +5,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "PR Approval Manager",
+  title: "Cebu Approval",
   description: "Manage pull request approval and release requests.",
 };
 

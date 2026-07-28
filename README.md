@@ -1,4 +1,4 @@
-# PR Approval Manager
+# Cebu Approval
 
 A production-ready Next.js App Router application for managing pull request approval and release requests. Google Chat is used only for notifications; approvals and release actions happen inside the web app.
 
@@ -23,18 +23,21 @@ Run the migrations in `supabase/migrations` against your Supabase database in fi
 - A status check constraint for `Reviewing`, `Approved`, and `Release`
 - A required `service_names` array for one or more services
 - A ticket constraint requiring at least one positive integer ticket number
+- Approval and release timestamps used by the dashboard productivity metrics
+- Release workstreams used by the dashboard release breakdown
 - A trigger that enforces `Reviewing -> Approved -> Release`
-- A transactional `mark_pull_requests_released(request_ids uuid[])` function
+- A transactional `mark_pull_requests_released(request_ids uuid[], selected_workstreams text[])` function
 
 The application uses the Supabase service role key only in server-side route handlers.
 
-If you already ran only the first migration, run this additional migration:
+If you already ran only the first migration, run these additional migrations in order:
 
 ```text
 supabase/migrations/20260728010000_add_multi_service_names.sql
+supabase/migrations/20260728020000_add_release_analytics_fields.sql
 ```
 
-That adds the multi-service `service_names` array and backfills it from the earlier `service_name` column.
+They add the multi-service `service_names` array, release analytics fields, and backfill what can be inferred from existing rows.
 
 ## Environment Variables
 
@@ -63,8 +66,9 @@ The approval webhook receives a notification after a request is stored. The rele
 - Submit requests with one of the configured authors, one or more supported services, one or more pull request URLs, description, one or more numeric ticket IDs, and urgency.
 - Services are limited to `lift-be-initial-booking`, `lift-be-ancillary`, `lift-be-trip`, and `lift-be-availability`.
 - Approving is only available for requests in `Reviewing`.
-- Sending to release requires at least one valid pipeline URL.
+- Sending to release requires at least one valid pipeline URL and one release workstream.
 - Release notifications de-duplicate services, ticket numbers, and pull request URLs in the Google Chat message.
+- The dashboard visualizes request productivity across 3-day, 7-day, and 30-day windows, service load, author activity, and released requests grouped by workstream.
 
 ## Local Development
 
@@ -80,7 +84,7 @@ Open `http://localhost:3000`.
 npm test
 ```
 
-Current tests cover request validation, release validation, Google Chat release message formatting, and allowed status transitions.
+Current tests cover request validation, release validation, dashboard analytics, Google Chat release message formatting, and allowed status transitions.
 
 ## Production Deployment
 

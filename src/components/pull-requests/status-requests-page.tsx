@@ -6,6 +6,16 @@ import { toast } from "sonner";
 
 import { RequestCard } from "@/components/pull-requests/request-card";
 import { RequestListSkeleton } from "@/components/pull-requests/request-list-skeleton";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { ApiResponse, PullRequest, RequestStatus } from "@/types/pull-request";
@@ -40,6 +50,9 @@ export function StatusRequestsPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [requestToApprove, setRequestToApprove] = useState<PullRequest | null>(
+    null,
+  );
 
   const loadRequests = useCallback(async () => {
     setLoading(true);
@@ -78,6 +91,7 @@ export function StatusRequestsPage({
       );
       await readApiResponse<PullRequest>(response);
       toast.success("Request approved.");
+      setRequestToApprove(null);
       await loadRequests();
     } catch (approveError) {
       toast.error(
@@ -137,11 +151,47 @@ export function StatusRequestsPage({
               request={request}
               showApprove={showApprove}
               approving={approvingId === request.id}
-              onApprove={approveRequest}
+              onApprove={setRequestToApprove}
             />
           ))}
         </div>
       ) : null}
+
+      <AlertDialog
+        open={Boolean(requestToApprove)}
+        onOpenChange={(open) => {
+          if (!open && !approvingId) {
+            setRequestToApprove(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm approval</AlertDialogTitle>
+            <AlertDialogDescription>
+              Please ensure that the PR has been merged and approved by the tech
+              leads and/or technical manager.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={Boolean(approvingId)}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={Boolean(approvingId)}
+              onClick={(event) => {
+                event.preventDefault();
+
+                if (requestToApprove) {
+                  void approveRequest(requestToApprove);
+                }
+              }}
+            >
+              {approvingId ? "Approving..." : "Confirm"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

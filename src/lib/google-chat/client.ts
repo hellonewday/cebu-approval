@@ -43,9 +43,14 @@ export async function sendApprovalNotification(request: PullRequest) {
 export async function sendReleaseNotification(
   requests: PullRequest[],
   pipelineUrls: string[],
+  workstreams: string[],
 ) {
+  const message = buildReleaseMessage(requests, pipelineUrls, workstreams);
+
   await postGoogleChatMessage(
     process.env.GOOGLE_CHAT_RELEASE_WEBHOOK_URL,
-    buildReleaseMessage(requests, pipelineUrls),
+    message,
   );
+
+  return message;
 }

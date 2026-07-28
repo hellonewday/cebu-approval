@@ -18,6 +18,30 @@ function listItems(items: Array<number | string>) {
   return items.map((item) => `- ${item}`).join("\n");
 }
 
+function authorHandle(authorName: string) {
+  return authorName.match(/\(([^)]+)\)\s*$/)?.[1] ?? authorName;
+}
+
+function listPullRequestsWithAuthors(requests: PullRequest[]) {
+  const seenUrls = new Set<string>();
+  const items: string[] = [];
+
+  requests.forEach((request) => {
+    const handle = authorHandle(request.author_name);
+
+    request.pull_request_urls.forEach((url) => {
+      if (seenUrls.has(url)) {
+        return;
+      }
+
+      seenUrls.add(url);
+      items.push(`[${handle}] ${url}`);
+    });
+  });
+
+  return listItems(items);
+}
+
 export function buildApprovalMessage(request: PullRequest): GoogleChatMessage {
   return {
     text: [
@@ -25,7 +49,7 @@ export function buildApprovalMessage(request: PullRequest): GoogleChatMessage {
       `*Author*: ${request.author_name}`,
       `*Service*: ${request.service_names.join(", ")}`,
       "*Pull Requests:*",
-      listItems(request.pull_request_urls),
+      listPullRequestsWithAuthors([request]),
       "*Description:*",
       request.description,
       "*Ticket IDs:*",
@@ -37,6 +61,7 @@ export function buildApprovalMessage(request: PullRequest): GoogleChatMessage {
 export function buildReleaseMessage(
   requests: PullRequest[],
   pipelineUrls: string[],
+  workstreams: string[],
 ): GoogleChatMessage {
   const services = uniqueValues(
     requests.flatMap((request) => request.service_names),
@@ -44,20 +69,17 @@ export function buildReleaseMessage(
   const tickets = uniqueValues(
     requests.flatMap((request) => request.ticket_references),
   );
-  const pullRequestUrls = uniqueValues(
-    requests.flatMap((request) => request.pull_request_urls),
-  );
   const proposedTime = format(addHours(new Date(), 2), "hh:mm a");
 
   return {
     text: [
-      "*[QA Approval Request] QA Deployment*",
+      `*[QA Approval Request] QA Deployment ${workstreams.join(" & ")}*`,
       "",
-      "Hi QA team @all,",
+      "Hi QA team,",
       "We are planning a deployment to the *QA environment* and would like to request your approval.",
-      "",
-      "Deployment Details:",
-      "Platform: Back-end",
+      "--------------------------------",
+      "*Deployment Details:*",
+      "*Platform*: Back-end",
       `*Service*: ${services.join(", ")}`,
       `*Environment*: QA`,
       `*Proposed time*: ${proposedTime}`,
@@ -65,7 +87,7 @@ export function buildReleaseMessage(
       `*Release Notes*:`,
       listItems(tickets),
       `*PRs*:`,
-      listItems(pullRequestUrls),
+      listPullRequestsWithAuthors(requests),
       `*Pipelines*:`,
       listItems(pipelineUrls),
     ].join("\n"),

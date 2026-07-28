@@ -1,4 +1,5 @@
 import { AppError } from "@/lib/errors";
+import { buildDashboardData } from "@/lib/dashboard/analytics";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { isRequestStatus } from "@/lib/status";
 import type { CreatePullRequestInput } from "@/lib/validations/pull-request";
@@ -19,10 +20,13 @@ type PullRequestRow = {
   status: string;
   created_at: string;
   updated_at: string;
+  approved_at: string | null;
+  released_at: string | null;
+  release_workstreams: unknown;
 };
 
 const pullRequestColumns =
-  "id, author_name, service_names, pull_request_urls, description, ticket_references, is_urgent, status, created_at, updated_at";
+  "id, author_name, service_names, pull_request_urls, description, ticket_references, is_urgent, status, created_at, updated_at, approved_at, released_at, release_workstreams";
 
 function jsonStringArray(value: unknown): string[] {
   return Array.isArray(value)
@@ -52,6 +56,9 @@ function mapPullRequest(row: PullRequestRow): PullRequest {
     status: row.status,
     created_at: row.created_at,
     updated_at: row.updated_at,
+    approved_at: row.approved_at,
+    released_at: row.released_at,
+    release_workstreams: jsonStringArray(row.release_workstreams),
   };
 }
 
@@ -125,66 +132,19 @@ export async function approvePullRequest(id: string) {
   return mapPullRequest(data);
 }
 
-async function countRequests(status?: RequestStatus, urgentOnly = false) {
-  const supabase = getSupabaseAdmin();
-  let query = supabase
-    .from("pull_requests")
-    .select("id", { count: "exact", head: true });
-
-  if (status) {
-    query = query.eq("status", status);
-  }
-
-  if (urgentOnly) {
-    query = query.eq("is_urgent", true);
-  }
-
-  const { count, error } = await query;
-
-  if (error) {
-    throw new AppError("Dashboard counts could not be loaded.", 500);
-  }
-
-  return count ?? 0;
-}
-
 export async function getDashboardData(): Promise<DashboardData> {
-  const [total, reviewing, approved, released, urgent, recentRequests] =
-    await Promise.all([
-      countRequests(),
-      countRequests("Reviewing"),
-      countRequests("Approved"),
-      countRequests("Release"),
-      countRequests(undefined, true),
-      getRecentPullRequests(),
-    ]);
-
-  return {
-    counts: {
-      total,
-      reviewing,
-      approved,
-      released,
-      urgent,
-    },
-    recentRequests,
-  };
-}
-
-async function getRecentPullRequests() {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("pull_requests")
     .select(pullRequestColumns)
     .order("created_at", { ascending: false })
-    .limit(6)
     .returns<PullRequestRow[]>();
 
   if (error) {
-    throw new AppError("Recent requests could not be loaded.", 500);
+    throw new AppError("Dashboard data could not be loaded.", 500);
   }
 
-  return (data ?? []).map(mapPullRequest);
+  return buildDashboardData((data ?? []).map(mapPullRequest));
 }
 
 export async function getApprovedPullRequestsForRelease() {
@@ -203,14 +163,20 @@ export async function getApprovedPullRequestsForRelease() {
   return (data ?? []).map(mapPullRequest);
 }
 
-export async function markPullRequestsReleased(ids: string[]) {
+export async function markPullRequestsReleased(
+  ids: string[],
+  workstreams: string[],
+) {
   if (ids.length === 0) {
     throw new AppError("There are no approved requests ready for release.", 409);
   }
 
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
-    .rpc("mark_pull_requests_released", { request_ids: ids })
+    .rpc("mark_pull_requests_released", {
+      request_ids: ids,
+      selected_workstreams: workstreams,
+    })
     .returns<PullRequestRow[]>();
 
   if (error) {

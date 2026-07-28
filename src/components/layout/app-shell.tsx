@@ -48,7 +48,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <GitPullRequestArrow className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-sm font-semibold">PR Approval</p>
+            <p className="text-sm font-semibold">Cebu Approval</p>
             <p className="text-xs text-muted-foreground">Release requests</p>
           </div>
         </Link>
@@ -79,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <GitPullRequestArrow className="h-4 w-4" />
             </div>
-            <span className="text-sm font-semibold">PR Approval</span>
+            <span className="text-sm font-semibold">Cebu Approval</span>
           </Link>
 
           <DropdownMenu>

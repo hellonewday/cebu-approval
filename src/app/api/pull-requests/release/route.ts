@@ -23,13 +23,21 @@ export async function POST(request: NextRequest) {
       throw new AppError("There are no approved requests ready for release.", 409);
     }
 
-    await sendReleaseNotification(approvedRequests, input.pipelineUrls);
+    const releaseMessage = await sendReleaseNotification(
+      approvedRequests,
+      input.pipelineUrls,
+      input.workstreams,
+    );
 
     const releasedRequests = await markPullRequestsReleased(
       approvedRequests.map((request) => request.id),
+      input.workstreams,
     );
 
-    return apiSuccess<ReleasePullRequestsResult>({ releasedRequests });
+    return apiSuccess<ReleasePullRequestsResult>({
+      releasedRequests,
+      releaseMessageText: releaseMessage.text,
+    });
   } catch (error) {
     return errorToResponse(
       error,

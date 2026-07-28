@@ -109,15 +109,34 @@ describe("releasePullRequestsSchema", () => {
     expect(
       releasePullRequestsSchema.parse({
         pipelineUrls: [" https://console.cloud.google.com/cloud-build/builds/1 "],
+        workstreams: ["Initial Booking"],
       }),
     ).toEqual({
       pipelineUrls: ["https://console.cloud.google.com/cloud-build/builds/1"],
+      workstreams: ["Initial Booking"],
     });
 
     expect(() =>
       releasePullRequestsSchema.parse({
         pipelineUrls: [],
+        workstreams: ["Initial Booking"],
       }),
     ).toThrow("At least one pipeline URL is required.");
+  });
+
+  it("requires at least one supported release workstream", () => {
+    expect(() =>
+      releasePullRequestsSchema.parse({
+        pipelineUrls: ["https://console.cloud.google.com/cloud-build/builds/1"],
+        workstreams: [],
+      }),
+    ).toThrow("At least one workstream is required.");
+
+    expect(() =>
+      releasePullRequestsSchema.parse({
+        pipelineUrls: ["https://console.cloud.google.com/cloud-build/builds/1"],
+        workstreams: ["Trip"],
+      }),
+    ).toThrow("Choose workstreams from the supported list.");
   });
 });
