@@ -1,16 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertTriangle,
+  CheckCircle2,
   Copy,
   Inbox,
   Info,
-  Plus,
   Rocket,
   RotateCw,
-  Trash2,
 } from "lucide-react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -40,6 +39,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RELEASE_WORKSTREAMS } from "@/lib/pull-requests/options";
+import { getServicePipelineRequirements } from "@/lib/pull-requests/services";
 import {
   releasePullRequestsFormSchema,
   type ReleasePullRequestsFormValues,
@@ -62,7 +62,7 @@ async function readApiResponse<T>(response: Response): Promise<ApiResponse<T>> {
 }
 
 const defaultReleaseValues: ReleasePullRequestsFormValues = {
-  pipelineUrls: [{ value: "" }],
+  pipelineUrls: [],
   workstreams: [],
 };
 
@@ -88,17 +88,29 @@ export function ApprovedRequestsPage() {
   });
   const {
     fields: pipelineFields,
-    append: appendPipeline,
-    remove: removePipeline,
+    replace: replacePipelines,
   } = useFieldArray({
     control,
     name: "pipelineUrls",
   });
+  const pipelineValues =
+    useWatch({
+      control,
+      name: "pipelineUrls",
+    }) ?? [];
   const selectedWorkstreams =
     useWatch({
       control,
       name: "workstreams",
     }) ?? [];
+  const serviceRequirements = useMemo(
+    () => getServicePipelineRequirements(requests),
+    [requests],
+  );
+  const completedPipelineCount = pipelineValues.filter((pipeline) =>
+    pipeline.value.trim(),
+  ).length;
+  const requiredPipelineCount = serviceRequirements.length;
   const teamsReleaseMessageText = releaseMessageText.replaceAll("*", "");
 
   const loadRequests = useCallback(async () => {
@@ -125,6 +137,22 @@ export function ApprovedRequestsPage() {
   useEffect(() => {
     void loadRequests();
   }, [loadRequests]);
+
+  useEffect(() => {
+    const currentPipelinesByService = new Map(
+      getValues("pipelineUrls").map((pipeline) => [
+        pipeline.serviceName,
+        pipeline.value,
+      ]),
+    );
+
+    replacePipelines(
+      serviceRequirements.map((service) => ({
+        serviceName: service.name,
+        value: currentPipelinesByService.get(service.name) ?? "",
+      })),
+    );
+  }, [getValues, replacePipelines, serviceRequirements]);
 
   async function sendAllToRelease(values: ReleasePullRequestsFormValues) {
     const releasePayload = toReleasePullRequestsPayload(values);
@@ -185,7 +213,7 @@ export function ApprovedRequestsPage() {
           () => setConfirmOpen(true),
           () =>
             toast.error(
-              "Select at least one workstream and enter one valid pipeline URL.",
+              `Select at least one workstream and enter ${requiredPipelineCount} valid service pipeline URL(s).`,
             ),
         )}
         className="mb-6 space-y-6"
@@ -215,7 +243,12 @@ export function ApprovedRequestsPage() {
             <Button
               type="submit"
               className="gap-2"
-              disabled={loading || releasing || requests.length === 0}
+              disabled={
+                loading ||
+                releasing ||
+                requests.length === 0 ||
+                completedPipelineCount !== requiredPipelineCount
+              }
             >
               <Rocket className="h-4 w-4" />
               {releasing ? "Sending..." : "Send All to Release"}
@@ -225,19 +258,17 @@ export function ApprovedRequestsPage() {
 
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between gap-3">
-              <CardTitle>Pipeline URLs</CardTitle>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="gap-2"
-                disabled={releasing}
-                onClick={() => appendPipeline({ value: "" })}
-              >
-                <Plus className="h-4 w-4" />
-                Add URL
-              </Button>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle>Pipeline URLs</CardTitle>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  One latest pipeline URL is required for each approved service.
+                </p>
+              </div>
+              <div className="rounded-md border bg-background px-3 py-2 text-sm font-medium">
+                {completedPipelineCount}/{requiredPipelineCount} service
+                pipelines ready
+              </div>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -256,9 +287,11 @@ export function ApprovedRequestsPage() {
               <AlertTriangle className="absolute left-4 top-3.5 h-4 w-4 text-amber-700" />
               <AlertTitle>Pipeline URL check</AlertTitle>
               <AlertDescription>
-                Paste the <strong>latest pipeline URL of the service</strong>,
+                Paste exactly one{" "}
+                <strong>latest pipeline URL for each service below</strong>,
                 not the pipeline URL from a pull request or request-specific
-                build. This link is what QA will use to verify the deployment.
+                build. Cebu Approval derives this list from the currently
+                approved requests.
               </AlertDescription>
             </Alert>
 
@@ -302,43 +335,78 @@ export function ApprovedRequestsPage() {
               ) : null}
             </div>
 
-            {pipelineFields.map((field, index) => (
-              <div key={field.id} className="grid gap-2">
-                <div className="flex gap-2">
-                  <div className="grid flex-1 gap-2">
-                    <Label htmlFor={`pipeline-${index}`} className="sr-only">
-                      Pipeline URL {index + 1}
-                    </Label>
-                    <Input
-                      id={`pipeline-${index}`}
-                      placeholder="Latest service pipeline URL, not a request pipeline URL"
-                      disabled={releasing}
-                      onPaste={showPipelineUrlReminder}
-                      {...register(`pipelineUrls.${index}.value`)}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Use the newest successful pipeline run for the selected
-                      service.
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    aria-label="Remove pipeline URL"
-                    disabled={releasing || pipelineFields.length === 1}
-                    onClick={() => removePipeline(index)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+            <div className="rounded-md border bg-background">
+              {pipelineFields.length === 0 ? (
+                <div className="p-4 text-sm text-muted-foreground">
+                  Approved service pipelines will appear here when there are
+                  requests ready for release.
                 </div>
-                {errors.pipelineUrls?.[index]?.value ? (
-                  <p className="text-sm text-destructive">
-                    {errors.pipelineUrls[index]?.value?.message}
-                  </p>
-                ) : null}
-              </div>
-            ))}
+              ) : (
+                pipelineFields.map((field, index) => {
+                  const service = serviceRequirements[index];
+                  const ready = Boolean(pipelineValues[index]?.value?.trim());
+
+                  return (
+                    <div
+                      key={field.id}
+                      className="grid gap-3 border-b p-4 last:border-b-0 lg:grid-cols-[minmax(0,0.55fr)_minmax(0,1fr)] lg:items-start"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Label
+                            htmlFor={`pipeline-${index}`}
+                            className="truncate text-sm font-semibold"
+                          >
+                            {service?.name ?? field.serviceName}
+                          </Label>
+                          {ready ? (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Ready
+                            </span>
+                          ) : (
+                            <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                              Required
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {service?.requestCount ?? 0} approved request(s) use
+                          this service.
+                        </p>
+                      </div>
+
+                      <div className="grid gap-2">
+                        <input
+                          type="hidden"
+                          {...register(`pipelineUrls.${index}.serviceName`)}
+                        />
+                        <Label htmlFor={`pipeline-${index}`} className="sr-only">
+                          Latest pipeline URL for{" "}
+                          {service?.name ?? field.serviceName}
+                        </Label>
+                        <Input
+                          id={`pipeline-${index}`}
+                          placeholder={`Latest service pipeline URL for ${service?.name ?? field.serviceName}`}
+                          disabled={releasing}
+                          onPaste={showPipelineUrlReminder}
+                          {...register(`pipelineUrls.${index}.value`)}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Use the newest successful pipeline run for this
+                          service.
+                        </p>
+                        {errors.pipelineUrls?.[index]?.value ? (
+                          <p className="text-sm text-destructive">
+                            {errors.pipelineUrls[index]?.value?.message}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
           </CardContent>
         </Card>
       </form>
@@ -364,8 +432,9 @@ export function ApprovedRequestsPage() {
             <AlertTriangle className="absolute left-4 top-3.5 h-4 w-4 text-amber-700" />
             <AlertTitle>Final pipeline check</AlertTitle>
             <AlertDescription>
-              Confirm the Pipeline URLs are the latest service pipeline runs,
-              not request-specific pipeline links.
+              Confirm there is exactly one latest service pipeline URL for each
+              approved service: {requiredPipelineCount} service(s),{" "}
+              {requiredPipelineCount} pipeline URL(s).
             </AlertDescription>
           </Alert>
           <AlertDialogFooter>

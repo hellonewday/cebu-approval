@@ -66,7 +66,7 @@ The approval webhook receives a notification after a request is stored. The rele
 - Submit requests with one of the configured authors, one or more supported services, one or more pull request URLs, description, one or more numeric ticket IDs, and urgency.
 - Services are limited to `lift-be-initial-booking`, `lift-be-ancillary`, `lift-be-trip`, and `lift-be-availability`.
 - Approving is only available for requests in `Reviewing`.
-- Sending to release requires at least one valid pipeline URL and one release workstream.
+- Sending to release requires one release workstream and exactly one latest pipeline URL per unique approved service.
 - Release notifications de-duplicate services, ticket numbers, and pull request URLs in the Google Chat message.
 - The dashboard visualizes request productivity across 3-day, 7-day, and 30-day windows, service load, author activity, and released requests grouped by workstream.
 

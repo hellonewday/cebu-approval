@@ -13,6 +13,11 @@ const dynamicFieldSchema = z.object({
   value: z.string(),
 });
 
+const releasePipelineFieldSchema = z.object({
+  serviceName: z.string(),
+  value: z.string(),
+});
+
 const ticketNumberValueSchema = z
   .string()
   .regex(/^\d+$/, "Ticket number must contain digits only.")
@@ -285,7 +290,7 @@ export const releasePullRequestsSchema = z
 
 export const releasePullRequestsFormSchema = z
   .object({
-    pipelineUrls: z.array(dynamicFieldSchema).min(1),
+    pipelineUrls: z.array(releasePipelineFieldSchema).min(1),
     workstreams: z
       .array(z.string())
       .min(1, "At least one workstream is required.")

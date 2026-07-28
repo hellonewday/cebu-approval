@@ -36,7 +36,7 @@ describe("buildReleaseMessage", () => {
         request({
           id: "00000000-0000-0000-0000-000000000002",
           author_name: "Nguyễn Hoàng Minh (minhnh1)",
-          service_names: ["lift-be-initial-booking"],
+          service_names: ["lift-be-initial-booking", "lift-be-availability"],
           pull_request_urls: [
             "https://github.com/acme/app/pull/42",
             "https://github.com/acme/app/pull/43",
@@ -44,14 +44,19 @@ describe("buildReleaseMessage", () => {
           ticket_references: [123, 456],
         }),
       ],
-      ["https://console.cloud.google.com/cloud-build/builds/1"],
+      [
+        "https://console.cloud.google.com/cloud-build/builds/availability",
+        "https://console.cloud.google.com/cloud-build/builds/booking",
+      ],
       ["Initial Booking", "Ancillary"],
     ).text;
 
     expect(message).toContain(
       "*[QA Approval Request] QA Deployment Initial Booking & Ancillary*",
     );
-    expect(message).toContain("*Service*: lift-be-initial-booking");
+    expect(message).toContain(
+      "*Service*: lift-be-availability, lift-be-initial-booking",
+    );
     expect(message).toContain("*Proposed time*: 10:15 AM");
     expect(message.match(/- 123/g)).toHaveLength(1);
     expect(
@@ -60,7 +65,12 @@ describe("buildReleaseMessage", () => {
     expect(message).toContain(
       "- [minhnh1] https://github.com/acme/app/pull/43",
     );
-    expect(message).toContain("- https://console.cloud.google.com/cloud-build/builds/1");
+    expect(message).toContain(
+      "- lift-be-availability: https://console.cloud.google.com/cloud-build/builds/availability",
+    );
+    expect(message).toContain(
+      "- lift-be-initial-booking: https://console.cloud.google.com/cloud-build/builds/booking",
+    );
 
     vi.useRealTimers();
   });

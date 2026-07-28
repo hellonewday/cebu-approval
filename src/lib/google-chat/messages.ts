@@ -1,5 +1,6 @@
 import { addHours, format } from "date-fns";
 
+import { getUniqueServiceNames } from "@/lib/pull-requests/services";
 import type { PullRequest } from "@/types/pull-request";
 
 type GoogleChatMessage = {
@@ -42,6 +43,16 @@ function listPullRequestsWithAuthors(requests: PullRequest[]) {
   return listItems(items);
 }
 
+function listPipelineUrlsByService(services: string[], pipelineUrls: string[]) {
+  const items = pipelineUrls.map((pipelineUrl, index) => {
+    const serviceName = services[index];
+
+    return serviceName ? `${serviceName}: ${pipelineUrl}` : pipelineUrl;
+  });
+
+  return listItems(items);
+}
+
 export function buildApprovalMessage(request: PullRequest): GoogleChatMessage {
   return {
     text: [
@@ -63,9 +74,7 @@ export function buildReleaseMessage(
   pipelineUrls: string[],
   workstreams: string[],
 ): GoogleChatMessage {
-  const services = uniqueValues(
-    requests.flatMap((request) => request.service_names),
-  );
+  const services = getUniqueServiceNames(requests);
   const tickets = uniqueValues(
     requests.flatMap((request) => request.ticket_references),
   );
@@ -89,7 +98,7 @@ export function buildReleaseMessage(
       `*PRs*:`,
       listPullRequestsWithAuthors(requests),
       `*Pipelines*:`,
-      listItems(pipelineUrls),
+      listPipelineUrlsByService(services, pipelineUrls),
     ].join("\n"),
   };
 }

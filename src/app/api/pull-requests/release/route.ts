@@ -7,6 +7,7 @@ import {
   getApprovedPullRequestsForRelease,
   markPullRequestsReleased,
 } from "@/lib/pull-requests/repository";
+import { getUniqueServiceNames } from "@/lib/pull-requests/services";
 import { releasePullRequestsSchema } from "@/lib/validations/pull-request";
 import type { ReleasePullRequestsResult } from "@/types/pull-request";
 
@@ -21,6 +22,15 @@ export async function POST(request: NextRequest) {
 
     if (approvedRequests.length === 0) {
       throw new AppError("There are no approved requests ready for release.", 409);
+    }
+
+    const requiredServices = getUniqueServiceNames(approvedRequests);
+
+    if (input.pipelineUrls.length !== requiredServices.length) {
+      throw new AppError(
+        `Add exactly one latest pipeline URL for each approved service. ${requiredServices.length} service(s) require ${requiredServices.length} pipeline URL(s).`,
+        422,
+      );
     }
 
     const releaseMessage = await sendReleaseNotification(
