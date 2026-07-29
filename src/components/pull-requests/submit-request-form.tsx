@@ -257,7 +257,7 @@ export function SubmitRequestForm() {
                   onCheckedChange={field.onChange}
                   disabled={isSubmitting}
                 />
-                <Label htmlFor="isUrgent">Urgent request</Label>
+                <Label htmlFor="isUrgent">Gửi trực tiếp cho sếp Bùi Quang Hải review</Label>
               </div>
             )}
           />
