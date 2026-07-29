@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   buildApprovalMessage,
   buildReleaseMessage,
+  buildUrgentMessage,
 } from "@/lib/google-chat/messages";
 import type { PullRequest } from "@/types/pull-request";
 
@@ -82,6 +83,22 @@ describe("buildApprovalMessage", () => {
 
     expect(message).toContain(
       "- [dongmtt] https://github.com/acme/app/pull/42",
+    );
+  });
+});
+
+describe("buildUrgentMessage", () => {
+  it("builds the direct escalation message with the author full name", () => {
+    const message = buildUrgentMessage(
+      request({
+        author_name: "Nguyen Van A (vana)",
+        pull_request_urls: ["https://github.com/acme/app/pull/99"],
+        ticket_references: [789],
+      }),
+    ).text;
+
+    expect(message).toBe(
+      "Anh Hải ơi, check giúp Nguyen Van A PR này với: https://github.com/acme/app/pull/99, đang cần gấp rồi. ticket đây, anh check liền nhé: https://dev.azure.com/cebupacific/PR00211%20-%20Project%20Lift/_workitems/edit/789",
     );
   });
 });

@@ -7,7 +7,7 @@ A production-ready Next.js App Router application for managing pull request appr
 - Node.js 22 or newer
 - npm 10 or newer
 - A Supabase project
-- Two Google Chat incoming webhooks
+- Three Google Chat incoming webhooks
 
 ## Installation
 
@@ -48,18 +48,20 @@ NEXT_PUBLIC_SUPABASE_URL=
 SUPABASE_SERVICE_ROLE_KEY=
 GOOGLE_CHAT_APPROVAL_WEBHOOK_URL=
 GOOGLE_CHAT_RELEASE_WEBHOOK_URL=
+GOOGLE_CHAT_URGENT_WEBHOOK_URL=
 ```
 
 Do not prefix the service role key or Google Chat webhook URLs with `NEXT_PUBLIC_`.
 
 ## Google Chat Webhooks
 
-Create two incoming webhooks in Google Chat:
+Create three incoming webhooks in Google Chat:
 
 - Approval room: set `GOOGLE_CHAT_APPROVAL_WEBHOOK_URL`
 - Release room: set `GOOGLE_CHAT_RELEASE_WEBHOOK_URL`
+- Urgent escalation room: set `GOOGLE_CHAT_URGENT_WEBHOOK_URL`
 
-The approval webhook receives a notification after a request is stored. The release webhook receives one consolidated QA deployment approval message for all currently approved requests and the manually entered pipeline URLs. If the release webhook fails, the app does not mark any request as released.
+The approval webhook receives a notification after a request is stored. If a request is marked urgent, the urgent webhook also receives a direct escalation message with the author's full name, first PR URL, and first ticket ID. The release webhook receives one consolidated QA deployment approval message for all currently approved requests and the manually entered pipeline URLs. If the release webhook fails, the app does not mark any request as released.
 
 ## Workflow Notes
 
@@ -107,6 +109,7 @@ NEXT_PUBLIC_SUPABASE_URL=
 SUPABASE_SERVICE_ROLE_KEY=
 GOOGLE_CHAT_APPROVAL_WEBHOOK_URL=
 GOOGLE_CHAT_RELEASE_WEBHOOK_URL=
+GOOGLE_CHAT_URGENT_WEBHOOK_URL=
 ```
 
 Deploy with Git:

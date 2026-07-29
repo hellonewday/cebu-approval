@@ -2,6 +2,7 @@ import { AppError } from "@/lib/errors";
 import {
   buildApprovalMessage,
   buildReleaseMessage,
+  buildUrgentMessage,
 } from "@/lib/google-chat/messages";
 import type { PullRequest } from "@/types/pull-request";
 
@@ -37,6 +38,13 @@ export async function sendApprovalNotification(request: PullRequest) {
   await postGoogleChatMessage(
     process.env.GOOGLE_CHAT_APPROVAL_WEBHOOK_URL,
     buildApprovalMessage(request),
+  );
+}
+
+export async function sendUrgentNotification(request: PullRequest) {
+  await postGoogleChatMessage(
+    process.env.GOOGLE_CHAT_URGENT_WEBHOOK_URL,
+    buildUrgentMessage(request),
   );
 }
 

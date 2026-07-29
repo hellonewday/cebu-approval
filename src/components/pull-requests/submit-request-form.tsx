@@ -115,22 +115,22 @@ export function SubmitRequestForm() {
         <CardContent className="space-y-6">
           <div className="grid gap-2">
             <Label htmlFor="authorName">Author name</Label>
-            <select
+            <Input
               id="authorName"
-              className={cn(
-                "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
-                !errors.authorName && "text-foreground",
-              )}
+              list="authorNameOptions"
+              placeholder="Type to search author"
+              autoComplete="off"
+              className={cn(errors.authorName && "border-destructive")}
               disabled={isSubmitting}
               {...register("authorName")}
-            >
-              <option value="">Select author</option>
+            />
+            <datalist id="authorNameOptions">
               {AUTHOR_NAMES.map((author) => (
                 <option key={author} value={author}>
                   {author}
                 </option>
               ))}
-            </select>
+            </datalist>
             {errors.authorName ? (
               <p className="text-sm text-destructive">
                 {errors.authorName.message}

@@ -23,6 +23,10 @@ function authorHandle(authorName: string) {
   return authorName.match(/\(([^)]+)\)\s*$/)?.[1] ?? authorName;
 }
 
+function authorFullName(authorName: string) {
+  return authorName.replace(/\s*\([^)]+\)\s*$/, "").trim();
+}
+
 function listPullRequestsWithAuthors(requests: PullRequest[]) {
   const seenUrls = new Set<string>();
   const items: string[] = [];
@@ -66,6 +70,15 @@ export function buildApprovalMessage(request: PullRequest): GoogleChatMessage {
       "*Ticket IDs:*",
       listItems(request.ticket_references),
     ].join("\n"),
+  };
+}
+
+export function buildUrgentMessage(request: PullRequest): GoogleChatMessage {
+  const pullRequestUrl = request.pull_request_urls[0] ?? "None";
+  const ticketId = request.ticket_references[0] ?? "";
+
+  return {
+    text: `Anh Hải ơi, check giúp ${authorFullName(request.author_name)} PR này với: ${pullRequestUrl}, đang cần gấp rồi. ticket đây, anh check liền nhé: https://dev.azure.com/cebupacific/PR00211%20-%20Project%20Lift/_workitems/edit/${ticketId}`,
   };
 }
 

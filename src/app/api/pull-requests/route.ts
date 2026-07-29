@@ -1,7 +1,10 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { sendApprovalNotification } from "@/lib/google-chat/client";
+import {
+  sendApprovalNotification,
+  sendUrgentNotification,
+} from "@/lib/google-chat/client";
 import { apiError, apiSuccess, errorToResponse } from "@/lib/http";
 import {
   createPullRequestRecord,
@@ -46,13 +49,28 @@ export async function POST(request: NextRequest) {
 
     let notificationSent = true;
     let warning: string | undefined;
+    const failedNotifications: string[] = [];
 
     try {
       await sendApprovalNotification(createdRequest);
     } catch {
+      failedNotifications.push("approval");
+    }
+
+    if (createdRequest.is_urgent) {
+      try {
+        await sendUrgentNotification(createdRequest);
+      } catch {
+        failedNotifications.push("urgent");
+      }
+    }
+
+    if (failedNotifications.length > 0) {
       notificationSent = false;
-      warning =
-        "Request saved, but the Google Chat approval notification could not be sent.";
+      const notificationList = failedNotifications.join(" and ");
+      const plural =
+        failedNotifications.length > 1 ? "notifications" : "notification";
+      warning = `Request saved, but the Google Chat ${notificationList} ${plural} could not be sent.`;
     }
 
     return apiSuccess<CreatePullRequestResult>(
