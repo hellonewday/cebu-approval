@@ -1,40 +1,56 @@
 import { describe, expect, it } from "vitest";
 
+import { AUTHOR_NAMES } from "@/lib/pull-requests/options";
 import {
   createPullRequestSchema,
   releasePullRequestsSchema,
 } from "@/lib/validations/pull-request";
 
+const AUTHOR = AUTHOR_NAMES[0];
+
 describe("createPullRequestSchema", () => {
-  it("trims text, filters empty dynamic fields, and normalizes numeric tickets", () => {
+  it("trims text, filters empty dynamic fields, and normalizes PR items", () => {
     const result = createPullRequestSchema.parse({
-      authorName: "  Đông Mai Thanh Trí (dongmtt) ",
+      authorName: `  ${AUTHOR} `,
       serviceNames: [" lift-be-initial-booking "],
-      pullRequestUrls: ["  https://github.com/acme/app/pull/42  ", ""],
       description: "  Release approval for API changes. ",
-      ticketReferences: ["  123 ", ""],
-      isUrgent: true,
+      pullRequestItems: [
+        {
+          url: "  https://github.com/acme/app/pull/42  ",
+          workstream: " Initial Booking ",
+          ticketReference: "  123 ",
+        },
+        { url: "", workstream: "", ticketReference: "" },
+      ],
     });
 
     expect(result).toEqual({
-      authorName: "Đông Mai Thanh Trí (dongmtt)",
+      authorName: AUTHOR,
       serviceNames: ["lift-be-initial-booking"],
-      pullRequestUrls: ["https://github.com/acme/app/pull/42"],
       description: "Release approval for API changes.",
-      ticketReferences: [123],
-      isUrgent: true,
+      pullRequestItems: [
+        {
+          url: "https://github.com/acme/app/pull/42",
+          workstream: "Initial Booking",
+          ticketReference: 123,
+        },
+      ],
     });
   });
 
   it("requires at least one valid HTTP or HTTPS pull request URL", () => {
     expect(() =>
       createPullRequestSchema.parse({
-        authorName: "Đông Mai Thanh Trí (dongmtt)",
+        authorName: AUTHOR,
         serviceNames: ["lift-be-initial-booking"],
-        pullRequestUrls: ["ftp://github.com/acme/app/pull/42"],
         description: "Release approval for API changes.",
-        ticketReferences: [123],
-        isUrgent: false,
+        pullRequestItems: [
+          {
+            url: "ftp://github.com/acme/app/pull/42",
+            workstream: "Initial Booking",
+            ticketReference: 123,
+          },
+        ],
       }),
     ).toThrow("Enter a valid HTTP or HTTPS pull request URL.");
   });
@@ -42,41 +58,64 @@ describe("createPullRequestSchema", () => {
   it("rejects duplicate pull request URLs after trimming", () => {
     expect(() =>
       createPullRequestSchema.parse({
-        authorName: "Đông Mai Thanh Trí (dongmtt)",
+        authorName: AUTHOR,
         serviceNames: ["lift-be-initial-booking"],
-        pullRequestUrls: [
-          "https://github.com/acme/app/pull/42",
-          " https://github.com/acme/app/pull/42 ",
-        ],
         description: "Release approval for API changes.",
-        ticketReferences: [123],
-        isUrgent: false,
+        pullRequestItems: [
+          {
+            url: "https://github.com/acme/app/pull/42",
+            workstream: "Initial Booking",
+            ticketReference: 123,
+          },
+          {
+            url: " https://github.com/acme/app/pull/42 ",
+            workstream: "Ancillary",
+            ticketReference: 456,
+          },
+        ],
       }),
     ).toThrow("Duplicate pull request URLs are not allowed.");
   });
 
-  it("requires at least one numeric ticket number", () => {
+  it("requires each PR item to have a numeric ticket and supported workstream", () => {
     expect(() =>
       createPullRequestSchema.parse({
-        authorName: "Đông Mai Thanh Trí (dongmtt)",
+        authorName: AUTHOR,
         serviceNames: ["lift-be-initial-booking"],
-        pullRequestUrls: ["https://github.com/acme/app/pull/42"],
         description: "Release approval for API changes.",
-        ticketReferences: ["CEBU-123"],
-        isUrgent: false,
+        pullRequestItems: [
+          {
+            url: "https://github.com/acme/app/pull/42",
+            workstream: "Initial Booking",
+            ticketReference: "CEBU-123",
+          },
+        ],
       }),
     ).toThrow("Ticket number must contain digits only.");
 
     expect(() =>
       createPullRequestSchema.parse({
-        authorName: "Đông Mai Thanh Trí (dongmtt)",
+        authorName: AUTHOR,
         serviceNames: ["lift-be-initial-booking"],
-        pullRequestUrls: ["https://github.com/acme/app/pull/42"],
         description: "Release approval for API changes.",
-        ticketReferences: [],
-        isUrgent: false,
+        pullRequestItems: [],
       }),
-    ).toThrow("At least one ticket number is required.");
+    ).toThrow("At least one pull request is required.");
+
+    expect(() =>
+      createPullRequestSchema.parse({
+        authorName: AUTHOR,
+        serviceNames: ["lift-be-initial-booking"],
+        description: "Release approval for API changes.",
+        pullRequestItems: [
+          {
+            url: "https://github.com/acme/app/pull/42",
+            workstream: "Trip",
+            ticketReference: 123,
+          },
+        ],
+      }),
+    ).toThrow("Choose a workstream from the supported list.");
   });
 
   it("requires an approved author and at least one approved service", () => {
@@ -84,21 +123,29 @@ describe("createPullRequestSchema", () => {
       createPullRequestSchema.parse({
         authorName: "Ada Lovelace",
         serviceNames: ["lift-be-initial-booking"],
-        pullRequestUrls: ["https://github.com/acme/app/pull/42"],
         description: "Release approval for API changes.",
-        ticketReferences: [123],
-        isUrgent: false,
+        pullRequestItems: [
+          {
+            url: "https://github.com/acme/app/pull/42",
+            workstream: "Initial Booking",
+            ticketReference: 123,
+          },
+        ],
       }),
     ).toThrow("Choose an author from the list.");
 
     expect(() =>
       createPullRequestSchema.parse({
-        authorName: "Đông Mai Thanh Trí (dongmtt)",
+        authorName: AUTHOR,
         serviceNames: ["unknown-service"],
-        pullRequestUrls: ["https://github.com/acme/app/pull/42"],
         description: "Release approval for API changes.",
-        ticketReferences: [123],
-        isUrgent: false,
+        pullRequestItems: [
+          {
+            url: "https://github.com/acme/app/pull/42",
+            workstream: "Initial Booking",
+            ticketReference: 123,
+          },
+        ],
       }),
     ).toThrow("Choose services from the supported service list.");
   });

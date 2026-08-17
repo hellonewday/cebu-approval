@@ -73,7 +73,7 @@ function buildWindowMetrics(
   now: Date,
 ): DashboardWindowMetric[] {
   return DASHBOARD_WINDOWS.map((days) => {
-    const cutoff = subDays(now, days);
+    const cutoff = startOfDay(subDays(now, days - 1));
 
     return {
       days,

@@ -80,6 +80,7 @@ const productivityCards = [
     label: "Total Requests",
     icon: GitPullRequestArrow,
     accent: "text-blue-700",
+    tone: "border-blue-200 bg-blue-50/50",
     detail: (window: DashboardWindowMetric) =>
       `${window.submitted} submitted in ${window.label}`,
   },
@@ -88,6 +89,7 @@ const productivityCards = [
     label: "Review Queue",
     icon: Timer,
     accent: "text-sky-700",
+    tone: "border-sky-200 bg-sky-50/50",
     detail: () => "Waiting for approval",
   },
   {
@@ -95,6 +97,7 @@ const productivityCards = [
     label: "Ready To Release",
     icon: CheckCircle2,
     accent: "text-emerald-700",
+    tone: "border-emerald-200 bg-emerald-50/50",
     detail: (window: DashboardWindowMetric) =>
       `${window.approved} approved in ${window.label}`,
   },
@@ -103,6 +106,7 @@ const productivityCards = [
     label: "Released",
     icon: Rocket,
     accent: "text-violet-700",
+    tone: "border-violet-200 bg-violet-50/50",
     detail: (window: DashboardWindowMetric) =>
       `${window.released} released in ${window.label}`,
   },
@@ -111,6 +115,7 @@ const productivityCards = [
     label: "Urgent",
     icon: Flame,
     accent: "text-amber-700",
+    tone: "border-amber-200 bg-amber-50/50",
     detail: (window: DashboardWindowMetric) =>
       `${window.urgent} urgent in ${window.label}`,
   },
@@ -209,21 +214,25 @@ function ProductivityCard({
   value,
   detail,
   accent,
+  tone,
   icon: Icon,
 }: {
   label: string;
   value: number;
   detail: string;
   accent: string;
+  tone: string;
   icon: typeof GitPullRequestArrow;
 }) {
   return (
-    <Card>
+    <Card className={cn("overflow-hidden shadow-sm transition-colors", tone)}>
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground">
+        <CardTitle className="text-sm font-medium text-foreground/75">
           {label}
         </CardTitle>
-        <Icon className={cn("h-4 w-4", accent)} />
+        <div className="flex h-9 w-9 items-center justify-center rounded-md border bg-card shadow-sm">
+          <Icon className={cn("h-4 w-4", accent)} />
+        </div>
       </CardHeader>
       <CardContent>
         <div className="text-3xl font-semibold">{value}</div>
@@ -235,7 +244,7 @@ function ProductivityCard({
 
 function StatusFlow({ data }: { data: DashboardData }) {
   return (
-    <Card>
+    <Card className="border-slate-200 shadow-sm">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Activity className="h-5 w-5 text-primary" />
@@ -294,13 +303,34 @@ function ThroughputChart({
   activity: DashboardDailyActivity[];
   selectedWindow: DashboardWindowMetric;
 }) {
-  const maxTotal = Math.max(
-    ...activity.map((day) => day.submitted + day.approved + day.released),
+  const metrics = [
+    { key: "submitted", label: "Submitted", className: "bg-blue-500" },
+    { key: "approved", label: "Approved", className: "bg-emerald-500" },
+    { key: "released", label: "Released", className: "bg-violet-500" },
+  ] as const;
+  const maxValue = Math.max(
+    ...activity.flatMap((day) => [
+      day.submitted,
+      day.approved,
+      day.released,
+    ]),
     0,
+  );
+  const chartTicks = [maxValue, Math.ceil(maxValue / 2), 0];
+  const peakDay = activity.reduce<DashboardDailyActivity | null>(
+    (peak, day) => {
+      const dayTotal = day.submitted + day.approved + day.released;
+      const peakTotal = peak
+        ? peak.submitted + peak.approved + peak.released
+        : -1;
+
+      return dayTotal > peakTotal ? day : peak;
+    },
+    null,
   );
 
   return (
-    <Card>
+    <Card className="overflow-hidden border-slate-200 shadow-md shadow-slate-200/70">
       <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <CardTitle className="flex items-center gap-2">
@@ -333,7 +363,7 @@ function ThroughputChart({
         </div>
       </CardHeader>
       <CardContent>
-        {activity.length === 0 || maxTotal === 0 ? (
+        {activity.length === 0 || maxValue === 0 ? (
           <EmptyState
             icon={Inbox}
             title="No activity in this window."
@@ -341,82 +371,99 @@ function ThroughputChart({
             className="min-h-64"
           />
         ) : (
-          <div>
-            <div className="flex h-64 items-end gap-1.5 rounded-md border bg-background px-3 py-4">
-              {activity.map((day, index) => {
-                const total = day.submitted + day.approved + day.released;
-                const height = Math.max(percent(total, maxTotal), total ? 8 : 2);
-                const showLabel =
-                  activity.length <= 7 ||
-                  index === 0 ||
-                  index === activity.length - 1 ||
-                  index % 7 === 0;
-
-                return (
-                  <div
-                    key={day.date}
-                    className="group relative flex min-w-0 flex-1 flex-col items-center justify-end gap-2"
-                    aria-label={`${day.label}: ${day.submitted} submitted, ${day.approved} approved, ${day.released} released`}
-                  >
-                    <div
-                      className="flex w-full max-w-8 flex-col justify-end overflow-hidden rounded-t bg-muted"
-                      style={{ height: `${height}%` }}
-                    >
-                      {total > 0 ? (
-                        <>
-                          <div
-                            className="bg-violet-500"
-                            style={{
-                              height: `${(day.released / total) * 100}%`,
-                            }}
-                          />
-                          <div
-                            className="bg-emerald-500"
-                            style={{
-                              height: `${(day.approved / total) * 100}%`,
-                            }}
-                          />
-                          <div
-                            className="bg-blue-500"
-                            style={{
-                              height: `${(day.submitted / total) * 100}%`,
-                            }}
-                          />
-                        </>
-                      ) : null}
-                    </div>
-                    <span className="h-4 max-w-12 truncate text-[10px] text-muted-foreground">
-                      {showLabel ? day.label : ""}
-                    </span>
-                    <div className="pointer-events-none absolute bottom-full z-10 mb-2 hidden w-44 rounded-md border bg-popover p-3 text-xs text-popover-foreground shadow-lg group-hover:block">
-                      <p className="font-semibold">{day.label}</p>
-                      <p className="mt-1 text-muted-foreground">
-                        {day.submitted} submitted
-                      </p>
-                      <p className="text-muted-foreground">
-                        {day.approved} approved
-                      </p>
-                      <p className="text-muted-foreground">
-                        {day.released} released
-                      </p>
-                    </div>
+          <div className="space-y-4">
+            {peakDay ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-slate-50 px-3 py-2 text-sm">
+                <span className="font-medium">Peak movement</span>
+                <span className="text-muted-foreground">
+                  {peakDay.label}:{" "}
+                  {peakDay.submitted + peakDay.approved + peakDay.released}{" "}
+                  total changes
+                </span>
+              </div>
+            ) : null}
+            <div className="overflow-x-auto rounded-md border bg-card shadow-inner">
+              <div
+                className="grid h-72 min-w-full grid-cols-[2.5rem_minmax(0,1fr)] px-3 py-4"
+                style={{ minWidth: `${Math.max(activity.length * 54, 560)}px` }}
+              >
+                <div className="relative flex flex-col justify-between pr-2 text-right text-[10px] text-muted-foreground">
+                  {chartTicks.map((tick, index) => (
+                    <span key={`${tick}-${index}`}>{tick}</span>
+                  ))}
+                </div>
+                <div className="relative">
+                  <div className="absolute inset-0 flex flex-col justify-between">
+                    {chartTicks.map((tick, index) => (
+                      <div
+                        key={`${tick}-${index}`}
+                        className="border-t border-dashed border-muted"
+                      />
+                    ))}
                   </div>
-                );
-              })}
+                  <div className="relative flex h-full items-end gap-2 pb-6">
+                    {activity.map((day, index) => {
+                      const showLabel =
+                        activity.length <= 7 ||
+                        index === 0 ||
+                        index === activity.length - 1 ||
+                        index % 7 === 0;
+
+                      return (
+                        <div
+                          key={day.date}
+                          className="group relative flex min-w-10 flex-1 flex-col items-center justify-end gap-2"
+                          aria-label={`${day.label}: ${day.submitted} submitted, ${day.approved} approved, ${day.released} released`}
+                        >
+                          <div className="flex h-full w-full max-w-14 items-end justify-center gap-1">
+                            {metrics.map((metric) => {
+                              const value = day[metric.key];
+                              const height = value
+                                ? Math.max(percent(value, maxValue), 8)
+                                : 2;
+
+                              return (
+                                <div
+                                  key={metric.key}
+                                  className={cn(
+                                    "w-full min-w-1.5 max-w-3 rounded-t",
+                                    value ? metric.className : "bg-muted",
+                                  )}
+                                  style={{ height: `${height}%` }}
+                                  title={`${metric.label}: ${value}`}
+                                />
+                              );
+                            })}
+                          </div>
+                          <span className="absolute bottom-0 h-4 max-w-12 truncate text-[10px] text-muted-foreground">
+                            {showLabel ? day.label : ""}
+                          </span>
+                          <div className="pointer-events-none absolute bottom-full z-10 mb-2 hidden w-44 rounded-md border bg-popover p-3 text-xs text-popover-foreground shadow-lg group-hover:block">
+                            <p className="font-semibold">{day.label}</p>
+                            <p className="mt-1 text-muted-foreground">
+                              {day.submitted} submitted
+                            </p>
+                            <p className="text-muted-foreground">
+                              {day.approved} approved
+                            </p>
+                            <p className="text-muted-foreground">
+                              {day.released} released
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
             </div>
-            <div className="mt-4 flex flex-wrap gap-4 text-xs text-muted-foreground">
-              <span className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full bg-blue-500" />
-                Submitted
-              </span>
-              <span className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                Approved
-              </span>
-              <span className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full bg-violet-500" />
-                Released
-              </span>
+            <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+              {metrics.map((metric) => (
+                <span key={metric.key} className="flex items-center gap-2">
+                  <span className={cn("h-2.5 w-2.5 rounded-full", metric.className)} />
+                  {metric.label}
+                </span>
+              ))}
             </div>
           </div>
         )}
@@ -424,12 +471,11 @@ function ThroughputChart({
     </Card>
   );
 }
-
 function ServiceBreakdown({ services }: { services: DashboardServiceMetric[] }) {
   const maxTotal = Math.max(...services.map((service) => service.total), 0);
 
   return (
-    <Card>
+    <Card className="border-slate-200 shadow-sm">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Layers3 className="h-5 w-5 text-primary" />
@@ -491,7 +537,7 @@ function ReleaseWorkstreams({
   );
 
   return (
-    <Card>
+    <Card className="border-slate-200 shadow-sm">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Rocket className="h-5 w-5 text-violet-700" />
@@ -540,7 +586,7 @@ function ReleaseWorkstreams({
 
 function AuthorProductivity({ data }: { data: DashboardData }) {
   return (
-    <Card>
+    <Card className="border-slate-200 shadow-sm">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <UsersRound className="h-5 w-5 text-primary" />
@@ -612,7 +658,7 @@ function AuthorProductivity({ data }: { data: DashboardData }) {
 
 function RecentRequests({ data }: { data: DashboardData }) {
   return (
-    <Card>
+    <Card className="border-slate-200 shadow-sm">
       <CardHeader>
         <CardTitle>Recent Requests</CardTitle>
         <CardDescription>
@@ -778,6 +824,7 @@ export function DashboardView() {
                   value={value}
                   detail={card.detail(selectedWindow)}
                   accent={card.accent}
+                  tone={card.tone}
                   icon={card.icon}
                 />
               );

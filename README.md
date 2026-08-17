@@ -48,28 +48,26 @@ NEXT_PUBLIC_SUPABASE_URL=
 SUPABASE_SERVICE_ROLE_KEY=
 GOOGLE_CHAT_APPROVAL_WEBHOOK_URL=
 GOOGLE_CHAT_RELEASE_WEBHOOK_URL=
-GOOGLE_CHAT_URGENT_WEBHOOK_URL=
 ```
 
 Do not prefix the service role key or Google Chat webhook URLs with `NEXT_PUBLIC_`.
 
 ## Google Chat Webhooks
 
-Create three incoming webhooks in Google Chat:
+Create two incoming webhooks in Google Chat:
 
 - Approval room: set `GOOGLE_CHAT_APPROVAL_WEBHOOK_URL`
 - Release room: set `GOOGLE_CHAT_RELEASE_WEBHOOK_URL`
-- Urgent escalation room: set `GOOGLE_CHAT_URGENT_WEBHOOK_URL`
 
-The approval webhook receives a notification after a request is stored. If a request is marked urgent, the urgent webhook also receives a direct escalation message with the author's full name, first PR URL, and first ticket ID. The release webhook receives one consolidated QA deployment approval message for all currently approved requests and the manually entered pipeline URLs. If the release webhook fails, the app does not mark any request as released.
+The approval webhook receives a notification after a request is stored. The release webhook receives one consolidated QA deployment approval message for all currently approved requests and the manually entered pipeline URLs. If the release webhook fails, the app does not mark any request as released.
 
 ## Workflow Notes
 
-- Submit requests with one of the configured authors, one or more supported services, one or more pull request URLs, description, one or more numeric ticket IDs, and urgency.
+- Submit requests with one of the configured authors, one or more supported services, one or more pull request URLs, description, and one or more numeric ticket IDs with workstreams.
 - Services are limited to `lift-be-initial-booking`, `lift-be-ancillary`, `lift-be-trip`, and `lift-be-availability`.
 - Approving is only available for requests in `Reviewing`.
 - Sending to release requires one release workstream and exactly one latest pipeline URL per unique approved service.
-- Release notifications de-duplicate services, ticket numbers, and pull request URLs in the Google Chat message.
+- Release notifications de-duplicate services, descriptions, and pull request URLs in the Google Chat message.
 - The dashboard visualizes request productivity across 3-day, 7-day, and 30-day windows, service load, author activity, and released requests grouped by workstream.
 
 ## Local Development
@@ -109,7 +107,6 @@ NEXT_PUBLIC_SUPABASE_URL=
 SUPABASE_SERVICE_ROLE_KEY=
 GOOGLE_CHAT_APPROVAL_WEBHOOK_URL=
 GOOGLE_CHAT_RELEASE_WEBHOOK_URL=
-GOOGLE_CHAT_URGENT_WEBHOOK_URL=
 ```
 
 Deploy with Git:

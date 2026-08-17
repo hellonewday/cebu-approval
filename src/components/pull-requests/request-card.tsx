@@ -57,17 +57,30 @@ export function RequestCard({
         <div>
           <p className="text-sm font-medium">Pull requests</p>
           <div className="mt-2 space-y-2">
-            {request.pull_request_urls.map((url) => (
-              <a
-                key={url}
-                href={url}
-                target="_blank"
-                rel="noreferrer"
-                className="flex min-w-0 items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm text-primary no-underline hover:bg-accent"
+            {request.pull_request_items.map((item, index) => (
+              <div
+                key={`${item.url}-${index}`}
+                className="grid gap-2 rounded-md border bg-background px-3 py-2 text-sm sm:grid-cols-[minmax(0,1fr)_auto]"
               >
-                <ExternalLink className="h-4 w-4 shrink-0" />
-                <span className="truncate">{url}</span>
-              </a>
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex min-w-0 items-center gap-2 text-primary no-underline hover:underline"
+                >
+                  <ExternalLink className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{item.url}</span>
+                </a>
+                <div className="flex flex-wrap gap-2">
+                  <Badge variant="secondary" className="gap-1">
+                    {item.workstream}
+                  </Badge>
+                  <Badge variant="secondary" className="gap-1">
+                    <Ticket className="h-3 w-3" />
+                    {item.ticket_reference}
+                  </Badge>
+                </div>
+              </div>
             ))}
           </div>
         </div>
@@ -77,22 +90,6 @@ export function RequestCard({
           <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">
             {request.description}
           </p>
-        </div>
-
-        <div>
-          <p className="text-sm font-medium">Ticket numbers</p>
-          {request.ticket_references.length > 0 ? (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {request.ticket_references.map((ticket, index) => (
-                <Badge key={`${ticket}-${index}`} variant="secondary" className="gap-1">
-                  <Ticket className="h-3 w-3" />
-                  {ticket}
-                </Badge>
-              ))}
-            </div>
-          ) : (
-            <p className="mt-2 text-sm text-muted-foreground">None</p>
-          )}
         </div>
       </CardContent>
 

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 
 import { sendReleaseNotification } from "@/lib/google-chat/client";
 import { AppError } from "@/lib/errors";
+import { buildTeamsReleaseMessage } from "@/lib/google-chat/messages";
 import { apiSuccess, errorToResponse } from "@/lib/http";
 import {
   getApprovedPullRequestsForRelease,
@@ -47,6 +48,11 @@ export async function POST(request: NextRequest) {
     return apiSuccess<ReleasePullRequestsResult>({
       releasedRequests,
       releaseMessageText: releaseMessage.text,
+      teamsReleaseMessageText: buildTeamsReleaseMessage(
+        approvedRequests,
+        input.pipelineUrls,
+        input.workstreams,
+      ).text,
     });
   } catch (error) {
     return errorToResponse(

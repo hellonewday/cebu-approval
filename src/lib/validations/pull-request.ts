@@ -9,8 +9,10 @@ import {
 const requiredString = (fieldName: string) =>
   z.string().trim().min(1, `${fieldName} is required.`);
 
-const dynamicFieldSchema = z.object({
-  value: z.string(),
+const pullRequestItemFieldSchema = z.object({
+  url: z.string(),
+  ticketReference: z.string(),
+  workstream: z.string(),
 });
 
 const releasePipelineFieldSchema = z.object({
@@ -114,6 +116,79 @@ export const ticketReferencesSchema = z
       .min(1, "At least one ticket number is required."),
   );
 
+export const ticketWorkstreamsSchema = z
+  .array(
+    z.object({
+      ticketReference: z.union([z.string(), z.number()]),
+      workstream: z.string(),
+    }),
+  )
+  .transform((tickets) =>
+    tickets
+      .map((ticket) => ({
+        ticketReference: String(ticket.ticketReference).trim(),
+        workstream: ticket.workstream.trim(),
+      }))
+      .filter((ticket) => ticket.ticketReference || ticket.workstream),
+  )
+  .pipe(
+    z
+      .array(
+        z.object({
+          ticketReference: ticketNumberValueSchema,
+          workstream: z.enum(RELEASE_WORKSTREAMS, {
+            message: "Choose a workstream from the supported list.",
+          }),
+        }),
+      )
+      .min(1, "At least one ticket number is required."),
+  );
+
+export const pullRequestItemsSchema = z
+  .array(
+    z.object({
+      url: z.string(),
+      ticketReference: z.union([z.string(), z.number()]),
+      workstream: z.string(),
+    }),
+  )
+  .transform((items) =>
+    items
+      .map((item) => ({
+        url: item.url.trim(),
+        ticketReference: String(item.ticketReference).trim(),
+        workstream: item.workstream.trim(),
+      }))
+      .filter((item) => item.url || item.ticketReference || item.workstream),
+  )
+  .pipe(
+    z
+      .array(
+        z.object({
+          url: z
+            .string()
+            .refine(
+              isHttpUrl,
+              "Enter a valid HTTP or HTTPS pull request URL.",
+            ),
+          ticketReference: ticketNumberValueSchema,
+          workstream: z.enum(RELEASE_WORKSTREAMS, {
+            message: "Choose a workstream from the supported list.",
+          }),
+        }),
+      )
+      .min(1, "At least one pull request is required."),
+  )
+  .superRefine((items, ctx) => {
+    validateUniquePullRequestUrls(items.map((item) => item.url), (index, message) => {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message,
+        path: [index, "url"],
+      });
+    });
+  });
+
 export const authorNameSchema = z
   .string()
   .trim()
@@ -170,10 +245,8 @@ export const createPullRequestSchema = z
   .object({
     authorName: authorNameSchema,
     serviceNames: serviceNamesSchema,
-    pullRequestUrls: pullRequestUrlsSchema,
     description: requiredString("Description"),
-    ticketReferences: ticketReferencesSchema,
-    isUrgent: z.boolean().optional().default(false),
+    pullRequestItems: pullRequestItemsSchema,
   })
   .strict();
 
@@ -194,88 +267,93 @@ export const pullRequestFormSchema = z
           }
         });
       }),
-    pullRequestUrls: z.array(dynamicFieldSchema).min(1),
+    pullRequestItems: z.array(pullRequestItemFieldSchema).min(1),
     description: requiredString("Description"),
-    ticketReferences: z.array(z.string()).min(1),
-    isUrgent: z.boolean().default(false),
   })
   .superRefine((values, ctx) => {
-    const normalizedUrls = values.pullRequestUrls
-      .map((field) => field.value.trim())
-      .filter(Boolean);
+    const normalizedItems = values.pullRequestItems.filter(
+      (item) =>
+        item.url.trim() ||
+        item.ticketReference.trim() ||
+        item.workstream.trim(),
+    );
     const indexByUrl = new Map<string, number>();
 
-    if (normalizedUrls.length === 0) {
+    if (normalizedItems.length === 0) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "At least one pull request URL is required.",
-        path: ["pullRequestUrls", 0, "value"],
+        message: "At least one pull request is required.",
+        path: ["pullRequestItems", 0, "url"],
       });
       return;
     }
 
-    values.pullRequestUrls.forEach((field, index) => {
-      const url = field.value.trim();
+    values.pullRequestItems.forEach((field, index) => {
+      const url = field.url.trim();
+      const ticket = field.ticketReference.trim();
+      const workstream = field.workstream.trim();
 
-      if (!url) {
+      if (!url && !ticket && !workstream) {
         return;
       }
 
-      if (!isHttpUrl(url)) {
+      if (!url) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Pull request URL is required.",
+          path: ["pullRequestItems", index, "url"],
+        });
+      } else if (!isHttpUrl(url)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: "Enter a valid HTTP or HTTPS pull request URL.",
-          path: ["pullRequestUrls", index, "value"],
+          path: ["pullRequestItems", index, "url"],
         });
-        return;
-      }
-
-      if (indexByUrl.has(url)) {
+      } else if (indexByUrl.has(url)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: "Duplicate pull request URLs are not allowed.",
-          path: ["pullRequestUrls", index, "value"],
+          path: ["pullRequestItems", index, "url"],
         });
-        return;
+      } else {
+        indexByUrl.set(url, index);
       }
-
-      indexByUrl.set(url, index);
-    });
-
-    const normalizedTickets = values.ticketReferences
-      .map((ticket) => ticket.trim())
-      .filter(Boolean);
-
-    if (normalizedTickets.length === 0) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "At least one ticket number is required.",
-        path: ["ticketReferences"],
-      });
-      return;
-    }
-
-    values.ticketReferences.forEach((value) => {
-      const ticket = value.trim();
 
       if (!ticket) {
-        return;
-      }
-
-      if (!/^\d+$/.test(ticket)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Ticket number is required.",
+          path: ["pullRequestItems", index, "ticketReference"],
+        });
+      } else if (!/^\d+$/.test(ticket)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: "Ticket number must contain digits only.",
-          path: ["ticketReferences"],
+          path: ["pullRequestItems", index, "ticketReference"],
         });
-        return;
-      }
-
-      if (Number(ticket) <= 0) {
+      } else if (Number(ticket) <= 0) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: "Ticket number must be greater than zero.",
-          path: ["ticketReferences"],
+          path: ["pullRequestItems", index, "ticketReference"],
+        });
+      }
+
+      if (!workstream) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Workstream is required.",
+          path: ["pullRequestItems", index, "workstream"],
+        });
+      } else if (
+        !RELEASE_WORKSTREAMS.includes(
+          workstream as (typeof RELEASE_WORKSTREAMS)[number],
+        )
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Choose a workstream from the supported list.",
+          path: ["pullRequestItems", index, "workstream"],
         });
       }
     });
@@ -349,10 +427,8 @@ export function toCreatePullRequestPayload(
   return createPullRequestSchema.parse({
     authorName: values.authorName,
     serviceNames: values.serviceNames,
-    pullRequestUrls: values.pullRequestUrls.map((field) => field.value),
     description: values.description,
-    ticketReferences: values.ticketReferences,
-    isUrgent: values.isUrgent,
+    pullRequestItems: values.pullRequestItems,
   });
 }
 

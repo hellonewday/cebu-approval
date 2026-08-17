@@ -2,13 +2,26 @@ export const REQUEST_STATUSES = ["Reviewing", "Approved", "Release"] as const;
 
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 
+export type TicketWorkstream = {
+  ticket_reference: number;
+  workstream: string;
+};
+
+export type PullRequestItem = {
+  url: string;
+  ticket_reference: number;
+  workstream: string;
+};
+
 export type PullRequest = {
   id: string;
   author_name: string;
   service_names: string[];
   pull_request_urls: string[];
+  pull_request_items: PullRequestItem[];
   description: string;
   ticket_references: number[];
+  ticket_workstreams: TicketWorkstream[];
   is_urgent: boolean;
   status: RequestStatus;
   created_at: string;
@@ -21,10 +34,12 @@ export type PullRequest = {
 export type CreatePullRequestPayload = {
   authorName: string;
   serviceNames: string[];
-  pullRequestUrls: string[];
   description: string;
-  ticketReferences: number[];
-  isUrgent: boolean;
+  pullRequestItems: Array<{
+    url: string;
+    ticketReference: number;
+    workstream: string;
+  }>;
 };
 
 export type ReleasePullRequestsPayload = {
@@ -41,6 +56,7 @@ export type CreatePullRequestResult = {
 export type ReleasePullRequestsResult = {
   releasedRequests: PullRequest[];
   releaseMessageText: string;
+  teamsReleaseMessageText: string;
 };
 
 export type DashboardCounts = {

@@ -72,7 +72,7 @@ export function ApprovedRequestsPage() {
   const [releasing, setReleasing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [releaseMessageText, setReleaseMessageText] = useState("");
+  const [teamsReleaseMessageText, setTeamsReleaseMessageText] = useState("");
   const [releasedCount, setReleasedCount] = useState(0);
   const {
     register,
@@ -111,7 +111,6 @@ export function ApprovedRequestsPage() {
     pipeline.value.trim(),
   ).length;
   const requiredPipelineCount = serviceRequirements.length;
-  const teamsReleaseMessageText = releaseMessageText.replaceAll("*", "");
 
   const loadRequests = useCallback(async () => {
     setLoading(true);
@@ -172,7 +171,7 @@ export function ApprovedRequestsPage() {
         `${nextReleasedCount} request(s) sent to release.`,
       );
       setReleasedCount(nextReleasedCount);
-      setReleaseMessageText(result.data?.releaseMessageText ?? "");
+      setTeamsReleaseMessageText(result.data?.teamsReleaseMessageText ?? "");
       setConfirmOpen(false);
       reset(defaultReleaseValues);
       await loadRequests();
@@ -191,7 +190,7 @@ export function ApprovedRequestsPage() {
     try {
       await navigator.clipboard.writeText(teamsReleaseMessageText);
       toast.success("Release message copied.");
-      setReleaseMessageText("");
+      setTeamsReleaseMessageText("");
       setReleasedCount(0);
     } catch {
       toast.error("The release message could not be copied.");
@@ -453,7 +452,7 @@ export function ApprovedRequestsPage() {
       </AlertDialog>
 
       <AlertDialog
-        open={Boolean(releaseMessageText)}
+        open={Boolean(teamsReleaseMessageText)}
         onOpenChange={() => undefined}
       >
         <AlertDialogContent className="max-w-3xl">

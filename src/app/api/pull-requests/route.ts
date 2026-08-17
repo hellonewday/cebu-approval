@@ -1,10 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 
-import {
-  sendApprovalNotification,
-  sendUrgentNotification,
-} from "@/lib/google-chat/client";
+import { sendApprovalNotification } from "@/lib/google-chat/client";
 import { apiError, apiSuccess, errorToResponse } from "@/lib/http";
 import {
   createPullRequestRecord,
@@ -55,14 +52,6 @@ export async function POST(request: NextRequest) {
       await sendApprovalNotification(createdRequest);
     } catch {
       failedNotifications.push("approval");
-    }
-
-    if (createdRequest.is_urgent) {
-      try {
-        await sendUrgentNotification(createdRequest);
-      } catch {
-        failedNotifications.push("urgent");
-      }
     }
 
     if (failedNotifications.length > 0) {

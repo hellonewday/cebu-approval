@@ -9,8 +9,18 @@ function request(overrides: Partial<PullRequest>): PullRequest {
     author_name: "Dong Mai Thanh Tri (dongmtt)",
     service_names: ["lift-be-initial-booking"],
     pull_request_urls: ["https://github.com/acme/app/pull/1"],
+    pull_request_items: [
+      {
+        url: "https://github.com/acme/app/pull/1",
+        ticket_reference: 101,
+        workstream: "Initial Booking",
+      },
+    ],
     description: "Dashboard analytics test request.",
     ticket_references: [101],
+    ticket_workstreams: [
+      { ticket_reference: 101, workstream: "Initial Booking" },
+    ],
     is_urgent: false,
     status: "Reviewing",
     created_at: "2026-07-27T09:00:00.000Z",
